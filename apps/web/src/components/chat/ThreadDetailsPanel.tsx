@@ -19,6 +19,7 @@ import ProjectScriptsControl, { type ProjectScriptActionResult } from "../Projec
 import { T } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
+import { ThreadDetailsLinks } from "./ThreadDetailsLinks";
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
@@ -258,19 +259,24 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             />
           ) : null,
           scripts:
-            show.scripts && props.activeProjectScripts ? (
-              <ProjectScriptsControl
-                environmentId={props.environmentId}
-                displayMode="panel"
-                scripts={props.activeProjectScripts}
-                fileScripts={t3File.scripts}
-                onActionsMenuOpen={t3File.refresh}
-                preferredScriptId={props.preferredScriptId}
-                onRunScript={props.onRunProjectScript}
-                onAddScript={props.onAddProjectScript}
-                onUpdateScript={props.onUpdateProjectScript}
-                onDeleteScript={props.onDeleteProjectScript}
-              />
+            show.environment || show.workspace || show.openIn || show.scripts ? (
+              <>
+                {show.scripts && props.activeProjectScripts ? (
+                  <ProjectScriptsControl
+                    environmentId={props.environmentId}
+                    displayMode="panel"
+                    scripts={props.activeProjectScripts}
+                    fileScripts={t3File.scripts}
+                    onActionsMenuOpen={t3File.refresh}
+                    preferredScriptId={props.preferredScriptId}
+                    onRunScript={props.onRunProjectScript}
+                    onAddScript={props.onAddProjectScript}
+                    onUpdateScript={props.onUpdateProjectScript}
+                    onDeleteScript={props.onDeleteProjectScript}
+                  />
+                ) : null}
+                <ThreadDetailsLinks />
+              </>
             ) : null,
           branch:
             show.branch || show.pullRequests ? (
