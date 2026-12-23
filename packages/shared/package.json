@@ -141,6 +141,7 @@
     "./devHome": "./src/devHome.ts",
     "./devProxy": "./src/devProxy.ts",
     "./usageMerge": "./src/usageMerge.ts",
+    "./erpLinks": "./src/erpLinks.ts",
     "./usageFormat": "./src/usageFormat.ts",
     "./usageLimits": "./src/usageLimits.ts",
     "./desktopAppControl": "./src/desktopAppControl.ts",

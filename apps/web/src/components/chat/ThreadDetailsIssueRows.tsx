@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { threadIssueKeyOf, type ScopedThreadRef, type ThreadIssueLink } from "@t3tools/contracts";
+import { ERP_TRACKER } from "@t3tools/shared/erpLinks";
 import { formatCount } from "@t3tools/shared/usageFormat";
 import { useGT, useLocale, plural, part } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";
@@ -28,6 +29,7 @@ import {
   PullRequestActorAvatar,
   PullRequestActorLabel,
 } from "../pullRequest/pullRequestPresentation";
+import { ErpLinkRow } from "./ErpLinkRow";
 import { ThreadDetailsControl, ThreadDetailsMoreButton } from "./ThreadDetailsControl";
 import { preloadIssueDetailPanel } from "./rightPanelSurfacePreload";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -217,17 +219,22 @@ export function ThreadDetailsIssueRows({
   onOpen?: () => void;
 }) {
   const expanded = useThreadDetailsExpanded(compact ? threadRef : null, "issues");
-  const row = (link: ThreadIssueLink) => (
-    <LinkedIssueRow
-      // Legacy threads can hold one issue under two key spellings until it is unlinked.
-      key={`${threadIssueKeyOf(link)}\u0000${link.key}`}
-      link={link}
-      threadRef={threadRef}
-      compact={compact}
-      mountScope={mountScope}
-      onOpen={onOpen}
-    />
-  );
+  const row = (link: ThreadIssueLink) => {
+    // Legacy threads can hold one issue under two key spellings until it is unlinked.
+    const key = `${threadIssueKeyOf(link)}\u0000${link.key}`;
+    return link.tracker === ERP_TRACKER ? (
+      <ErpLinkRow key={key} link={link} threadRef={threadRef} />
+    ) : (
+      <LinkedIssueRow
+        key={key}
+        link={link}
+        threadRef={threadRef}
+        compact={compact}
+        mountScope={mountScope}
+        onOpen={onOpen}
+      />
+    );
+  };
   const [first, ...rest] = links;
   if (first === undefined || !compact || rest.length === 0) return <>{links.map(row)}</>;
   return (

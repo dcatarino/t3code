@@ -9,6 +9,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";
 import type { EnvironmentId, IssueState, ThreadIssueLink } from "@t3tools/contracts";
+import { ERP_TRACKER } from "@t3tools/shared/erpLinks";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -44,8 +45,9 @@ const emptySidebarIssueState = Atom.make<IssueState | null>(null);
 
 export function useSidebarLinkedIssueState(
   environmentId: EnvironmentId,
-  links: ReadonlyArray<ThreadIssueLink> | undefined,
+  allLinks: ReadonlyArray<ThreadIssueLink> | undefined,
 ) {
+  const links = allLinks?.filter((link) => link.tracker !== ERP_TRACKER);
   const mode = useLinkedIssueReadMode(environmentId, Boolean(links?.length));
   const aggregate =
     links?.length && mode
