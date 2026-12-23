@@ -144,6 +144,7 @@
     "./devHome": "./src/devHome.ts",
     "./devProxy": "./src/devProxy.ts",
     "./usageMerge": "./src/usageMerge.ts",
+    "./erpLinks": "./src/erpLinks.ts",
     "./wrappedEveryone": "./src/wrappedEveryone.ts",
     "./wrappedMachines": "./src/wrappedMachines.ts",
     "./wrappedReport": "./src/wrappedReport.ts",
