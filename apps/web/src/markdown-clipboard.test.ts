@@ -9,6 +9,7 @@ import {
 } from "@t3tools/shared/markdownClipboard";
 import type { Element as HastElement, ElementContent, Root } from "hast";
 
+import { markdownFileClipboardFlavors } from "./components/files/markdownFileClipboard";
 import { markdownTree } from "./markdown/wordsHast";
 
 // Copied Markdown read back as the chat reads it, to check it says what was copied.
@@ -782,4 +783,31 @@ describe("copying a table as CSV", () => {
     expect(text).toBe(`\`\`\`\`\n${aligned}\n\`\`\`\``);
     expect(html).toBe(`<meta charset="utf-8"><pre>${aligned}</pre>`);
   });
+});
+
+const fileHtml = (markdown: string) =>
+  markdownFileClipboardFlavors(markdown)["text/html"].replace(/<meta[^>]*>| dir="ltr"/g, "");
+
+it("copies a Markdown file as plain semantic HTML that rich editors keep", () => {
+  expect(
+    fileHtml(
+      "---\ntitle: Reply\n---\n\nHi Sam,\n\n**1. Sale products**\nThese *two* stay.\n\n| Product | Price |\n| --- | --- |\n| A_1 | € 35.00 |\n\n- one\n- two\n\n3. three\n\n```\na\n  b\n```\n",
+    ),
+  ).toBe(
+    "<p>Hi Sam,</p><p><strong>1. Sale products</strong> These <em>two</em> stay.</p>" +
+      "<table><thead><tr><th>Product</th><th>Price</th></tr></thead>" +
+      "<tbody><tr><td>A_1</td><td>€ 35.00</td></tr></tbody></table>" +
+      '<ul><li>one</li><li>two</li></ul><ol start="3"><li>three</li></ol>' +
+      "<pre><code>a\n  b\n</code></pre>",
+  );
+});
+
+it("keeps web links and drops what only works inside the app", () => {
+  expect(
+    fileHtml(
+      "[Docs](https://example.com/a) [notes](/Users/sam/notes.md) \n\n![Chart](chart.png)\n\n- [x] Done\n- [ ] Open",
+    ),
+  ).toBe(
+    '<p><a href="https://example.com/a">Docs</a> notes</p><p>Chart</p><ul><li>[x] Done</li><li>[ ] Open</li></ul>',
+  );
 });

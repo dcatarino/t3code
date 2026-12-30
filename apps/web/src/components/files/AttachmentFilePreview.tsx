@@ -60,6 +60,7 @@ import { PreviewImage } from "./PreviewImage";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { LargeTextPreview } from "./LargeTextPreview";
+import { markdownFileClipboardFlavors } from "./markdownFileClipboard";
 import { FontFilePreview } from "./FontFilePreview";
 import { OfficeFilePreview } from "./OfficeFilePreview";
 import {
@@ -627,7 +628,13 @@ export function AttachmentFilePreview(props: {
           }
           onPress={() => {
             if (visibleContent) {
-              void copyToClipboard(visibleContent.text, undefined);
+              void copyToClipboard(
+                visibleContent.text,
+                undefined,
+                kind === "markdown" && rendered
+                  ? markdownFileClipboardFlavors(visibleContent.text)
+                  : undefined,
+              );
               return;
             }
             const copy = copyContents.current;

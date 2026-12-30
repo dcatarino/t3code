@@ -125,6 +125,7 @@ import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
+import { markdownFileClipboardFlavors } from "./markdownFileClipboard";
 import { markdownPieces } from "./markdownPieces";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import {
@@ -2252,7 +2253,15 @@ function FilePreviewPanelContent({
           {copyableContents !== null && previewPath !== null ? (
             <FileSurfaceAction
               label={isCopied ? gt`Copied` : gt`Copy contents`}
-              onPress={() => copyToClipboard(copyableContents, previewPath)}
+              onPress={() =>
+                copyToClipboard(
+                  copyableContents,
+                  previewPath,
+                  isMarkdown && rendered
+                    ? markdownFileClipboardFlavors(copyableContents)
+                    : undefined,
+                )
+              }
             >
               {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
             </FileSurfaceAction>
