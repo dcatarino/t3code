@@ -5,6 +5,7 @@ import * as DateTime from "effect/DateTime";
 import {
   deriveThreadRelationshipGraph,
   immediateThreadRelationships,
+  layoutThreadLineageMap,
   resolveMergeBackTargetThreadId,
   selectLatestSubagentsByChildThread,
   threadRelationshipRowStatus,
@@ -273,6 +274,78 @@ describe("web thread lineage ordering", () => {
         kind: "subagent",
         status: "running",
       },
+    ]);
+  });
+});
+
+describe("thread lineage map", () => {
+  const thread = (
+    id: string,
+    createdAt: string,
+    parent: string | null,
+    lineage: Record<string, unknown> = {},
+  ) =>
+    ({
+      id: ThreadId.make(id),
+      createdAt,
+      forkedFrom: null,
+      lineage: {
+        rootThreadId: ThreadId.make("root"),
+        parentThreadId: parent,
+        relationshipToParent: parent === null ? null : "fork",
+        ...lineage,
+      },
+    }) as never;
+  const summary = (threads: ReadonlyArray<never>, current: string) =>
+    layoutThreadLineageMap(
+      threads as ReadonlyArray<Parameters<typeof layoutThreadLineageMap>[0][number]>,
+      ThreadId.make(current),
+    ).map(({ thread, parentThreadId, number, column, row }) => [
+      thread.id,
+      parentThreadId,
+      number,
+      column,
+      row,
+    ]);
+
+  it("numbers the family by creation and centers parents on their children", () => {
+    expect(
+      summary(
+        [
+          thread("late", "2026-01-04", "root"),
+          thread("nested", "2026-01-03", "early"),
+          thread("root", "2026-01-01", null),
+          thread("early", "2026-01-02", "root"),
+          thread("elsewhere", "2026-01-01", null, { rootThreadId: "elsewhere" }),
+        ],
+        "nested",
+      ),
+    ).toEqual([
+      ["root", null, 1, 0, 0.5],
+      ["early", "root", 2, 1, 0],
+      ["nested", "early", 3, 2, 0],
+      ["late", "root", 4, 1, 1],
+    ]);
+  });
+
+  it("leaves out subagents, joins their forks to a shown ancestor and keeps orphans", () => {
+    const threads = [
+      thread("root", "2026-01-01", null),
+      thread("agent", "2026-01-02", "root", { relationshipToParent: "subagent" }),
+      thread("side", "2026-01-02", "root", { sideChat: true }),
+      thread("from-agent", "2026-01-03", "agent"),
+      thread("orphan", "2026-01-04", "deleted"),
+    ];
+    expect(summary(threads, "root")).toEqual([
+      ["root", null, 1, 0, 0],
+      ["from-agent", "root", 2, 1, 0],
+      ["orphan", null, 3, 0, 1],
+    ]);
+    expect(summary(threads, "agent").map(([id]) => id)).toEqual([
+      "root",
+      "agent",
+      "from-agent",
+      "orphan",
     ]);
   });
 });

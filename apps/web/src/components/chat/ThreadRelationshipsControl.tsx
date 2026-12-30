@@ -52,6 +52,7 @@ import {
   GitForkIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
+  NetworkIcon,
   PanelRightIcon,
   PlusIcon,
   SquareIcon,
@@ -94,6 +95,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { AgentElapsed } from "./AgentElapsed";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
+import { ThreadLineageMapDialog } from "./ThreadLineageMapDialog";
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
 import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
@@ -624,6 +626,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const detachErrorToastId = useRef<string | null>(null);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   const [expandedPreviousKey, setExpandedPreviousKey] = useState<string | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
   const threadScopeKey = scopedThreadKey(ref);
   const previousExpanded = expandedPreviousKey === threadScopeKey;
   // Derive graphs after hooks to preserve their compiler cache.
@@ -1225,6 +1228,11 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   // Previous rows include archived children, which the Subagents panel leaves out.
   const hasSubagents =
     subagentsOpen || active.length > 0 || remoteActive.length > 0 || threadHasSubagents;
+  const hasLineageMap = related.some(({ edge }) => edge.kind !== "transfer");
+  const lineageTitle =
+    runningCount > 0
+      ? gt`Lineage · ${{ runningCount }} running`
+      : gt({ context: "thread details section: parent and child agents" })`Lineage`;
   const panelLabel = subagentsOpen ? gt`Close right panel` : gt`Open subagents in panel`;
 
   return (
@@ -1232,10 +1240,26 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       {lineageVisible ? (
         <ThreadDetailsSection
           headingId="thread-details-lineage-heading"
-          title={
-            runningCount > 0
-              ? gt`Lineage · ${{ runningCount }} running`
-              : gt({ context: "thread details section: parent and child agents" })`Lineage`
+          title={lineageTitle}
+          heading={
+            hasLineageMap ? (
+              <SharedTooltipTrigger
+                render={
+                  <ThreadDetailsControl
+                    size="xs"
+                    variant="ghost"
+                    part="heading"
+                    aria-haspopup="dialog"
+                    onClick={() => setMapOpen(true)}
+                  />
+                }
+                label={gt`Show all related threads`}
+                side="left"
+              >
+                {lineageTitle}
+                <NetworkIcon aria-hidden className="size-3.5 -rotate-90" />
+              </SharedTooltipTrigger>
+            ) : undefined
           }
           // A lone "Previous agents" row names itself; the heading returns for status or actions.
           showHeading={
@@ -1357,6 +1381,12 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           </ThreadLineageGroup>
         </ThreadDetailsSection>
       ) : null}
+      <ThreadLineageMapDialog
+        threadRef={ref}
+        open={mapOpen}
+        onOpenChange={setMapOpen}
+        onOpenThread={openThread}
+      />
     </TooltipProvider>
   );
 });

@@ -38,6 +38,8 @@ const parts = {
   secondary: THREAD_DETAILS_PANEL_SPLIT_SECONDARY_CLASS,
   icon: THREAD_DETAILS_PANEL_ICON_ACTION_CLASS,
   meta: THREAD_DETAILS_PANEL_META_ACTION_CLASS,
+  // Its text lines up with the headings that are plain text.
+  heading: cn(THREAD_DETAILS_PANEL_META_ACTION_CLASS, "-ms-1.5 gap-1.5 text-2xs"),
 };
 
 export function ThreadDetailsControl({

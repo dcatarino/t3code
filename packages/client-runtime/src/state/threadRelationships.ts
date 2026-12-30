@@ -1,12 +1,13 @@
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
+  isListedThreadLineage,
   isOrchestrationV2WorkActive,
   orchestrationV2SubagentDisplayStatus,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
-import type { ThreadStructure } from "./models.ts";
+import type { EnvironmentThreadShell, ThreadStructure } from "./models.ts";
 
 export type ThreadRelationshipKind = "parent" | "fork" | "subagent" | "transfer";
 
@@ -239,4 +240,84 @@ export function orderWebThreadLineageRows(input: {
     }
     return left.threadId < right.threadId ? -1 : left.threadId > right.threadId ? 1 : 0;
   });
+}
+
+type LineageMapThread = Pick<EnvironmentThreadShell, "id" | "createdAt" | "lineage" | "forkedFrom">;
+
+export interface ThreadLineageMapNode<Thread extends LineageMapThread> {
+  readonly thread: Thread;
+  /** The nearest ancestor on the map; null starts a tree. */
+  readonly parentThreadId: ThreadId | null;
+  /** 1 for the family's oldest thread, counting up by creation time. */
+  readonly number: number;
+  /** Generations below the start of the tree. */
+  readonly column: number;
+  /** In leaf rows: a parent sits midway between its first and last child, so it can be fractional. */
+  readonly row: number;
+}
+
+/**
+ * Lays out every fork related to `currentThreadId`, parents before children. Subagents and side
+ * chats are left out unless one is the current thread; what was forked from them joins the nearest
+ * ancestor that is shown. A thread whose parent is gone starts a tree of its own.
+ */
+export function layoutThreadLineageMap<Thread extends LineageMapThread>(
+  threads: ReadonlyArray<Thread>,
+  currentThreadId: ThreadId,
+): ReadonlyArray<ThreadLineageMapNode<Thread>> {
+  const rootThreadId = threads.find((thread) => thread.id === currentThreadId)?.lineage
+    .rootThreadId;
+  if (rootThreadId === undefined) return [];
+  const family = new Map<ThreadId, Thread>();
+  for (const thread of threads) {
+    if (thread.lineage.rootThreadId === rootThreadId && !family.has(thread.id)) {
+      family.set(thread.id, thread);
+    }
+  }
+  const shown = [...family.values()]
+    .filter((thread) => thread.id === currentThreadId || isListedThreadLineage(thread.lineage))
+    .sort((left, right) =>
+      left.createdAt === right.createdAt
+        ? left.id < right.id
+          ? -1
+          : 1
+        : left.createdAt < right.createdAt
+          ? -1
+          : 1,
+    );
+  const numbers = new Map(shown.map((thread, index) => [thread.id, index + 1]));
+  const shownParentId = (thread: Thread): ThreadId | null => {
+    const seen = new Set<ThreadId>([thread.id]);
+    let next: Thread | undefined = thread;
+    while (next !== undefined) {
+      const parentId: ThreadId | null =
+        next.forkedFrom?.type === "run" ? next.forkedFrom.threadId : next.lineage.parentThreadId;
+      if (parentId === null || seen.has(parentId)) return null;
+      if (numbers.has(parentId)) return parentId;
+      seen.add(parentId);
+      next = family.get(parentId);
+    }
+    return null;
+  };
+  const children = new Map<ThreadId | null, Thread[]>();
+  for (const thread of shown) {
+    const parentId = shownParentId(thread);
+    children.set(parentId, [...(children.get(parentId) ?? []), thread]);
+  }
+
+  const nodes: ThreadLineageMapNode<Thread>[] = [];
+  let nextRow = 0;
+  const place = (thread: Thread, parentThreadId: ThreadId | null, column: number): number => {
+    const index = nodes.length;
+    const node = { thread, parentThreadId, number: numbers.get(thread.id)!, column, row: 0 };
+    nodes.push(node);
+    const rows = (children.get(thread.id) ?? []).map((child) =>
+      place(child, thread.id, column + 1),
+    );
+    const row = rows.length === 0 ? nextRow++ : (rows[0]! + rows[rows.length - 1]!) / 2;
+    nodes[index] = { ...node, row };
+    return row;
+  };
+  for (const root of children.get(null) ?? []) place(root, null, 0);
+  return nodes;
 }
