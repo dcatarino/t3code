@@ -1168,6 +1168,28 @@ const CELL_BLOCK_EDGE = "\u0001";
 const CELL_LINE_BREAK = "\u0002";
 // A nonbreaking space in prose: HTML keeps it, plain text folds it like other spacing.
 const CELL_NBSP = "\u0003";
+// Around one of CELL_FORMAT_MARKS or a link's URL.
+const CELL_MARK_START = "\u0004";
+const CELL_MARK_END = "\u0005";
+const cellMark = (mark: string) => `${CELL_MARK_START}${mark}${CELL_MARK_END}`;
+// Odoo's editor keeps <s> and drops <del>.
+const CELL_FORMAT_TAGS = new Map([
+  ["STRONG", "strong"],
+  ["B", "strong"],
+  ["EM", "em"],
+  ["I", "em"],
+  ["DEL", "s"],
+  ["S", "s"],
+]);
+const CELL_FORMAT_MARKS = new Set(["strong", "/strong", "em", "/em", "s", "/s", "/a"]);
+const PORTABLE_LINK = /^(?:https?|mailto):/i;
+
+/** Cell text could spell a mark itself, so only known tags and escaped web links become HTML. */
+function cellMarkHtml(mark: string): string {
+  if (CELL_FORMAT_MARKS.has(mark)) return `<${mark}>`;
+  return PORTABLE_LINK.test(mark) ? `<a href="${escapeHtml(mark)}">` : "";
+}
+
 // HTML's collapsible whitespace; a nonbreaking space is content.
 const COLLAPSIBLE_WHITESPACE = /[ \t\n\r\f]+/g;
 
@@ -1189,7 +1211,13 @@ const imageLabelEnds = new WeakMap<string[], number>();
 const listItemNumbers = new WeakMap<Element, number>();
 
 /** Collects a cell's text with block edges and breaks marked, and each formula as its TeX. */
-function collectHtmlCellText(node: Node, parts: string[], preformatted: boolean): void {
+function collectHtmlCellText(
+  node: Node,
+  parts: string[],
+  preformatted: boolean,
+  /** Marks links and formatting for `htmlCellContent`; other copies are text alone. */
+  marked = false,
+): void {
   for (const child of node.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
       const text = child.textContent ?? "";
@@ -1203,7 +1231,9 @@ function collectHtmlCellText(node: Node, parts: string[], preformatted: boolean)
       if (alt && !isSkippedElement(element, true) && !element.hasAttribute("hidden")) {
         // Adjacent badges are separate labels, not "buildcoverage"; an empty one adds nothing.
         const end = imageLabelEnds.get(parts);
-        const adjacent = end !== undefined && parts.slice(end).every((part) => part === "");
+        const adjacent =
+          end !== undefined &&
+          parts.slice(end).every((part) => part === "" || part.startsWith(CELL_MARK_START));
         parts.push(adjacent ? ` ${alt}` : alt);
         imageLabelEnds.set(parts, parts.length);
       }
@@ -1221,7 +1251,7 @@ function collectHtmlCellText(node: Node, parts: string[], preformatted: boolean)
     if (element.hasAttribute("data-footnote-ref")) {
       // Bracketed so a reference after a number ("12" + "1") does not copy as "121".
       parts.push("[");
-      collectHtmlCellText(element, parts, preformatted);
+      collectHtmlCellText(element, parts, preformatted, marked);
       parts.push("]");
       continue;
     }
@@ -1242,14 +1272,22 @@ function collectHtmlCellText(node: Node, parts: string[], preformatted: boolean)
     }
     if (element.tagName === "PRE") {
       const code: string[] = [];
-      collectHtmlCellText(element, code, true);
+      collectHtmlCellText(element, code, true, marked);
       // A code block's closing newline ends the block, not a blank line.
       parts.push(CELL_BLOCK_EDGE, code.join("").replace(/\u0002$/, ""), CELL_BLOCK_EDGE);
       continue;
     }
     if (element.tagName === "CODE") {
       // Inline code is verbatim too: repeated spaces can be the value being copied.
-      collectHtmlCellText(element, parts, true);
+      collectHtmlCellText(element, parts, true, marked);
+      continue;
+    }
+    const href = element.tagName === "A" ? (element.getAttribute("href") ?? "") : "";
+    const format = PORTABLE_LINK.test(href) ? "a" : CELL_FORMAT_TAGS.get(element.tagName);
+    if (marked && format) {
+      parts.push(cellMark(format === "a" ? href : format));
+      collectHtmlCellText(element, parts, preformatted, marked);
+      parts.push(cellMark(`/${format}`));
       continue;
     }
     if (element.tagName === "OL") {
@@ -1267,7 +1305,7 @@ function collectHtmlCellText(node: Node, parts: string[], preformatted: boolean)
     if (number !== undefined) {
       // As in the Markdown copy, an item keeps its number, before any paragraph it starts with.
       const item: string[] = [];
-      collectHtmlCellText(element, item, preformatted);
+      collectHtmlCellText(element, item, preformatted, marked);
       const text = item.join("").replace(/^[\u0001 \t\n\r\f]+/, "");
       parts.push(CELL_BLOCK_EDGE, `${number}. ${text}`, CELL_BLOCK_EDGE);
       continue;
@@ -1276,7 +1314,7 @@ function collectHtmlCellText(node: Node, parts: string[], preformatted: boolean)
     const separator = element.tagName === "TD" || element.tagName === "TH" ? " " : "";
     const boundary = HTML_CELL_BLOCK_TAGS.has(element.tagName) ? CELL_BLOCK_EDGE : separator;
     parts.push(boundary);
-    collectHtmlCellText(element, parts, preformatted);
+    collectHtmlCellText(element, parts, preformatted, marked);
     parts.push(boundary);
   }
 }
@@ -1287,7 +1325,7 @@ function collectHtmlCellText(node: Node, parts: string[], preformatted: boolean)
  */
 function htmlCellContent(cell: Element): string {
   const parts: string[] = [];
-  collectHtmlCellText(cell, parts, false);
+  collectHtmlCellText(cell, parts, false, true);
   const tokens = parts
     .join("")
     .replace(COLLAPSIBLE_WHITESPACE, " ")
@@ -1305,9 +1343,21 @@ function htmlCellContent(cell: Element): string {
     } else {
       // A break, a block edge or the cell's end is on each side of a text token.
       const text = token.replace(/^ +| +$/g, "");
-      if (!text) continue;
+      const pieces = text.split(/\u0004([^\u0005]*)\u0005/);
+      const content = pieces
+        .map((piece, index) =>
+          index % 2 === 1
+            ? cellMarkHtml(piece)
+            : escapeHtml(piece.replaceAll(CELL_NBSP, "\u00a0")).replaceAll("\u00a0", "&nbsp;"),
+        )
+        .join("");
+      // Marks alone are not a line.
+      if (pieces.every((piece, index) => index % 2 === 1 || /^ *$/.test(piece))) {
+        html += content;
+        continue;
+      }
       if (pendingBlockEdge && !atLineStart) html += "<br>";
-      html += escapeHtml(text.replaceAll(CELL_NBSP, "\u00a0")).replaceAll("\u00a0", "&nbsp;");
+      html += content;
       atLineStart = false;
       pendingBlockEdge = false;
     }
@@ -1384,7 +1434,7 @@ function htmlTableSection(tag: string, rows: ReadonlyArray<Element>, rtl: boolea
 /**
  * Inline-styled `<table>` markup without app chrome, so rich paste targets get a table.
  * Sections, header cells, spans, line breaks, direction, and alignment follow the source.
- * Cell content is text: inline formatting and link targets are not copied.
+ * Cells keep web links, bold, italic and strikethrough; other content is text.
  */
 export function serializeTableElementToHtml(table: Element): string {
   const direction = table.getAttribute("dir");

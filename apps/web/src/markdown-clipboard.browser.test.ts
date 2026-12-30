@@ -159,6 +159,26 @@ describe("copying tables with raised and lowered numbers", () => {
 });
 
 describe("copying rendered links", () => {
+  it("keeps web links and inline formatting in a table copied as HTML", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `<table><tbody><tr>
+      <td><strong>Production</strong></td>
+      <td><span><a href="https://example.com/odoo?id=1&amp;x=2"><svg></svg>72829</a></span></td>
+      <td><a href="/Users/sam/notes.md">notes</a> <del>old</del> <em>new</em></td>
+      <td><a href="https://example.com/a"><p>one</p><p>two</p></a></td>
+      <td>\u0004img src=x onerror=alert(1)\u0005<a href="javascript:alert(1)">safe</a></td>
+    </tr></tbody></table>`;
+    const copy = document.createElement("div");
+    copy.innerHTML = serializeTableElementToHtml(root.querySelector("table")!);
+    expect([...copy.querySelectorAll("td")].map((cell) => cell.innerHTML)).toEqual([
+      "<strong>Production</strong>",
+      '<a href="https://example.com/odoo?id=1&amp;x=2">72829</a>',
+      "notes <s>old</s> <em>new</em>",
+      '<a href="https://example.com/a">one<br>two</a>',
+      "safe",
+    ]);
+  });
+
   it.each([
     { cell: "<ops@example.com>+<admin@example.com>", text: "ops@example.com+admin@example.com" },
     { cell: "<ops@example.com><admin@example.com>", text: "ops@example.comadmin@example.com" },

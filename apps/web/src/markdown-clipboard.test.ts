@@ -9,7 +9,7 @@ import {
 } from "@t3tools/shared/markdownClipboard";
 import type { Element as HastElement, ElementContent, Root } from "hast";
 
-import { markdownFileClipboardFlavors } from "./components/files/markdownFileClipboard";
+import { markdownClipboardFlavors } from "./markdown/clipboardFlavors";
 import { markdownTree } from "./markdown/wordsHast";
 
 // Copied Markdown read back as the chat reads it, to check it says what was copied.
@@ -539,7 +539,11 @@ describe("copying a table as CSV", () => {
     ) as unknown as Element;
 
     expect(serializeTableElementToCsv(table)).toBe("Status\nbuild coverage license");
-    expect(serializeTableElementToHtml(table).includes(">build coverage license</td>")).toBe(true);
+    expect(
+      serializeTableElementToHtml(table).includes(
+        '><a href="https://x/ci">build</a><a href="https://x/cov"> coverage</a> license</td>',
+      ),
+    ).toBe(true);
     expect(serializeTableElementForChat(table).text.includes("\nbuild coverage license\n")).toBe(
       true,
     );
@@ -785,8 +789,8 @@ describe("copying a table as CSV", () => {
   });
 });
 
-const fileHtml = (markdown: string) =>
-  markdownFileClipboardFlavors(markdown)["text/html"].replace(/<meta[^>]*>| dir="ltr"/g, "");
+const fileHtml = (markdown: string, options?: { reply?: boolean }) =>
+  markdownClipboardFlavors(markdown, options)["text/html"].replace(/<meta[^>]*>| dir="ltr"/g, "");
 
 it("copies a Markdown file as plain semantic HTML that rich editors keep", () => {
   expect(
@@ -810,4 +814,13 @@ it("keeps web links and drops what only works inside the app", () => {
   ).toBe(
     '<p><a href="https://example.com/a">Docs</a> notes</p><p>Chart</p><ul><li>[x] Done</li><li>[ ] Open</li></ul>',
   );
+});
+
+it("copies a reply's strikethrough and insight blocks as rich editors show them", () => {
+  const html = fileHtml("~~€ 35~~ € 29\n\n★ Insight ─────\nKeep **this**.\n─────\n\nDone", {
+    reply: true,
+  });
+  expect(html).toContain("<s>€ 35</s> € 29");
+  expect(html).toContain("Keep <strong>this</strong>.");
+  expect(html).not.toContain("───");
 });

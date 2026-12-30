@@ -2,7 +2,7 @@ import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import type { ElementContent, Root, RootContent } from "hast";
 import { toHtml } from "hast-util-to-html";
 
-import { wordsHast } from "~/markdown/wordsHast";
+import { wordsHast } from "./wordsHast";
 
 const KEPT_PROPERTIES = ["href", "src", "alt", "colSpan", "rowSpan", "align", "start", "dir"];
 // Text directly in these is only the source's line breaks between blocks.
@@ -30,6 +30,8 @@ function portable(children: readonly RootContent[], parent: string): ElementCont
     return [
       {
         ...node,
+        // Odoo's editor keeps <s> and drops <del>, which would undo the strikethrough.
+        tagName: tagName === "del" ? "s" : tagName,
         properties: Object.fromEntries(kept.map((name) => [name, properties[name]])),
         children: content,
       },
@@ -37,13 +39,18 @@ function portable(children: readonly RootContent[], parent: string): ElementCont
   });
 }
 
-/** Clipboard flavors that paste a Markdown file as formatted text in mail and Odoo editors. */
-export function markdownFileClipboardFlavors(markdown: string) {
+/**
+ * Clipboard flavors that paste Markdown as formatted text in mail and Odoo editors. `reply` reads
+ * it as an agent's reply, whose insight and question blocks render without their marker lines.
+ */
+export function markdownClipboardFlavors(markdown: string, options: { reply?: boolean } = {}) {
+  const reply = options.reply === true;
   const tree = wordsHast(maskMarkdownFrontmatter(markdown), {
     math: false,
     breaks: false,
     escapeHtml: false,
-    insights: false,
+    insights: reply,
+    questions: reply,
     extensions: {},
   });
   const root: Root = { type: "root", children: portable(tree.children, "root") };

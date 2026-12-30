@@ -404,7 +404,7 @@ function AssistantCopyButton({
     return null;
   }
 
-  return <MessageCopyButton text={assistantCopyState.text ?? ""} variant="ghost" />;
+  return <MessageCopyButton text={assistantCopyState.text ?? ""} formatted variant="ghost" />;
 }
 
 export function ProposedPlanTimelineRow({

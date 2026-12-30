@@ -60,7 +60,7 @@ import { PreviewImage } from "./PreviewImage";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { LargeTextPreview } from "./LargeTextPreview";
-import { markdownFileClipboardFlavors } from "./markdownFileClipboard";
+import { markdownClipboardFlavors } from "~/markdown/clipboardFlavors";
 import { FontFilePreview } from "./FontFilePreview";
 import { OfficeFilePreview } from "./OfficeFilePreview";
 import {
@@ -632,7 +632,7 @@ export function AttachmentFilePreview(props: {
                 visibleContent.text,
                 undefined,
                 kind === "markdown" && rendered
-                  ? markdownFileClipboardFlavors(visibleContent.text)
+                  ? markdownClipboardFlavors(visibleContent.text)
                   : undefined,
               );
               return;

@@ -3,6 +3,7 @@ import { memo, useRef } from "react";
 import { CheckIcon, CopyIcon, type LucideIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { markdownClipboardFlavors } from "~/markdown/clipboardFlavors";
 import {
   ANCHORED_COPY_TOAST_TIMEOUT_MS,
   showAnchoredCopyErrorToast,
@@ -14,6 +15,7 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   label: labelProp,
   icon: Icon = CopyIcon,
   extraFlavors,
+  formatted = false,
   size = "xs",
   variant = "outline",
   className,
@@ -22,6 +24,8 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   label?: string;
   icon?: LucideIcon;
   extraFlavors?: Readonly<Record<string, string>>;
+  /** `text` is an agent's reply that rich editors should paste as formatted text. */
+  formatted?: boolean;
   size?: "xs" | "icon-xs";
   variant?: "outline" | "ghost";
   className?: string;
@@ -42,7 +46,13 @@ export const MessageCopyButton = memo(function MessageCopyButton({
       render={
         <Button
           aria-label={label}
-          onClick={() => copyToClipboard(text)}
+          onClick={() =>
+            copyToClipboard(
+              text,
+              undefined,
+              formatted ? markdownClipboardFlavors(text, { reply: true }) : undefined,
+            )
+          }
           ref={ref}
           type="button"
           size={size}

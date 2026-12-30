@@ -125,7 +125,7 @@ import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
-import { markdownFileClipboardFlavors } from "./markdownFileClipboard";
+import { markdownClipboardFlavors } from "~/markdown/clipboardFlavors";
 import { markdownPieces } from "./markdownPieces";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import {
@@ -2257,9 +2257,7 @@ function FilePreviewPanelContent({
                 copyToClipboard(
                   copyableContents,
                   previewPath,
-                  isMarkdown && rendered
-                    ? markdownFileClipboardFlavors(copyableContents)
-                    : undefined,
+                  isMarkdown && rendered ? markdownClipboardFlavors(copyableContents) : undefined,
                 )
               }
             >
